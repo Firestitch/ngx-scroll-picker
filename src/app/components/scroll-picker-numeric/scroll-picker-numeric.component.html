@@ -11,35 +11,61 @@
         [ngModel]="prefix"
         (ngModelChange)="prefixChanged($event)">
     </fs-scroll-picker>
-  } @else if (prefix !== undefined && prefix !== null && prefix !== '') {
-    <div class="affix affix-prefix">{{prefix}}</div>
   }
 
-  <fs-scroll-picker
-      class="column column-whole"
-      [values]="wholeValues"
-      [infinite]="infinite"
-      [haptics]="haptics"
-      [sound]="sound"
-      [respectMute]="respectMute"
-      [ngModel]="whole"
-      (ngModelChange)="wholeChanged($event)">
-  </fs-scroll-picker>
+  <div class="figure">
+    <div class="whole">
+      @if (hasPinnedPrefix) {
+        <!--
+          Holds the prefix's place beside the widest number. The prefix the
+          user sees is drawn in the track below, which moves it in to meet
+          whichever number is selected.
+        -->
+        <div class="affix affix-prefix affix-placeholder" aria-hidden="true">{{prefix}}</div>
+      }
 
-  @if (hasFraction) {
-    <div class="affix affix-point">.</div>
+      <fs-scroll-picker
+          class="column column-whole"
+          [class.align-left]="wholeAlign === 'left'"
+          [class.align-center]="wholeAlign === 'center'"
+          [values]="wholeValues"
+          [infinite]="infinite"
+          [haptics]="haptics"
+          [sound]="sound"
+          [respectMute]="respectMute"
+          [ngModel]="whole"
+          (ngModelChange)="wholeChanged($event)">
+      </fs-scroll-picker>
 
-    <fs-scroll-picker
-        class="column column-fraction"
-        [values]="fractionValues"
-        infinite
-        [haptics]="haptics"
-        [sound]="sound"
-        [respectMute]="respectMute"
-        [ngModel]="fraction"
-        (ngModelChange)="fractionChanged($event)">
-    </fs-scroll-picker>
-  }
+      @if (hasPinnedPrefix) {
+        <!--
+          Right-aligned over the whole column, ending in an invisible copy of
+          the selected number set exactly as the drum sets it. The browser
+          measures that copy, so the prefix lands one gap from the digits
+          themselves rather than from the column's edge.
+        -->
+        <div class="prefix-track">
+          <div class="affix affix-prefix">{{prefix}}</div>
+          <div class="prefix-measure" aria-hidden="true">{{whole}}</div>
+        </div>
+      }
+    </div>
+
+    @if (hasFraction) {
+      <div class="affix affix-point">.</div>
+
+      <fs-scroll-picker
+          class="column column-fraction"
+          [values]="fractionValues"
+          infinite
+          [haptics]="haptics"
+          [sound]="sound"
+          [respectMute]="respectMute"
+          [ngModel]="fraction"
+          (ngModelChange)="fractionChanged($event)">
+      </fs-scroll-picker>
+    }
+  </div>
 
   @if (hasSuffixColumn) {
     <fs-scroll-picker
@@ -51,7 +77,7 @@
         [ngModel]="suffix"
         (ngModelChange)="suffixChanged($event)">
     </fs-scroll-picker>
-  } @else if (suffix !== undefined && suffix !== null && suffix !== '') {
+  } @else if (hasPinnedSuffix) {
     <div class="affix affix-suffix">{{suffix}}</div>
   }
 </div>

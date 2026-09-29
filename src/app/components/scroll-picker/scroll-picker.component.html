@@ -12,7 +12,7 @@
     browser measures the real rendered text rather than the width being
     guessed from a character count.
   -->
-  <div class="sizer" aria-hidden="true">
+  <div class="sizer" aria-hidden="true" #sizer>
     @for (item of sizerItems; track item.value) {
       <div class="sizer-row">
         @if (template) {

@@ -84,6 +84,9 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
   @ViewChild('scrollContainer', { static: true })
   public scrollContainer: ElementRef<HTMLElement>;
 
+  @ViewChild('sizer', { static: true })
+  public sizer: ElementRef<HTMLElement>;
+
   @Input() public values: { name: any, value: any }[] = [];
   @Input() public valuesMin;
   @Input() public valuesMax;
@@ -142,6 +145,10 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
   @HostBinding('style.width') public width;
 
   public slots: ScrollPickerSlot[] = [];
+
+  /** The labels stacked into the hidden sizer. See `_updateSizer`. */
+  public sizerItems: { name: any, value: any }[] = [];
+
   public value;
   public disabled = {};
 
@@ -228,6 +235,7 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
     this._syncFeedback();
     this.updateValues();
     this.updateDisabled();
+    this._updateSizer();
 
     this._offset = this._rawOffset = this._startOffset();
     this._render();
@@ -247,12 +255,14 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
       if (this.valuesMin !== undefined && this.valuesMax !== undefined) {
         this.updateValues();
         this.updateDisabled();
+        this._updateSizer();
         this._jumpTo(this._startOffset());
       }
     }
 
     if (changes.values && !changes.values.firstChange) {
       this.updateDisabled();
+      this._updateSizer();
       this._jumpTo(this._startOffset());
     }
 
@@ -350,6 +360,24 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
       this._on(el, 'pointerdown', this._onPointerDown),
       this._on(el, 'keydown', this._onKeyDown),
     );
+
+    // The widest label was chosen in whatever font had loaded by then, which
+    // for a web font is usually the fallback. Chosen again once the real one
+    // arrives - by `ready` for a load already under way, and by `loadingdone`
+    // for one that only starts once this text is on screen.
+    const fonts = typeof document !== 'undefined' ? document.fonts : null;
+
+    if (fonts) {
+      fonts.ready.then(() => this._onFontsLoaded());
+      this._listeners.push(this._on(fonts, 'loadingdone', this._onFontsLoaded));
+    }
+  }
+
+  private _onFontsLoaded(): void {
+    this._zone.run(() => {
+      this._updateSizer();
+      this._cdRef.markForCheck();
+    });
   }
 
   private _on(target: EventTarget, type: string, handler: any, options?: AddEventListenerOptions): () => void {
@@ -1193,34 +1221,66 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
   }
 
   /**
-   * Candidates for the widest label, stacked into the hidden sizer so the
-   * browser settles which is actually widest.
+   * Chooses the candidates for the widest label, stacked into the hidden
+   * sizer so the browser settles the column's width from real rendered text.
    *
    * Character count alone gets this wrong: in a proportional font "kgs" is
    * wider than "lbs" despite both being three characters, and a column sized
    * to the wrong one clips the other. So every label of the longest character
-   * length is measured, not just the first one found at that length.
+   * length is a candidate, not just the first one found at that length.
    *
-   * Long columns are the common case and are pure digits, which are
-   * same-width in almost every font - so the shortcut below keeps a
-   * thousand-row column from stacking a thousand sizer rows.
+   * Long columns are the common case and are mostly digits, so the candidates
+   * are narrowed to one per shape - every digit read as "0" - which keeps a
+   * thousand-row column from stacking a thousand sizer rows. The one kept is
+   * the widest in the sizer's own font. Taking the first instead assumed all
+   * digits are one width, which a font without tabular figures breaks: in
+   * Poppins "100" is 5px narrower than "385", and a column sized to it pushed
+   * "385" into the unit beside it. A minus or a point is narrower than a digit
+   * in any font, which is why "-40" and "120" are two shapes, both kept.
    */
-  public get sizerItems(): { name: any, value: any }[] {
-    if (!this.values.length) {
-      return [];
+  private _updateSizer(): void {
+    const width = this._labelWidth();
+    const longest = this.values
+      .reduce((length, item) => Math.max(length, String(item.name).length), 0);
+
+    const shapes = new Map<string, { item: { name: any, value: any }, width: number }>();
+
+    this.values
+      .filter((item) => String(item.name).length === longest)
+      .forEach((item) => {
+        const shape = String(item.name).replace(/\d/g, '0');
+        const candidate = { item, width: width(String(item.name)) };
+        const kept = shapes.get(shape);
+
+        if (!kept || candidate.width > kept.width) {
+          shapes.set(shape, candidate);
+        }
+      });
+
+    this.sizerItems = [...shapes.values()].map(({ item }) => item);
+  }
+
+  /**
+   * Measures a label in the font the sizer draws with. Only picks between
+   * candidates - the sizer still takes the column's width from the DOM - so
+   * where there is no canvas to measure with it reports every label as the
+   * same width, and the first of each shape is kept.
+   */
+  private _labelWidth(): (label: string) => number {
+    const sizer = this.sizer?.nativeElement;
+    const context = typeof document !== 'undefined' && sizer
+      ? document.createElement('canvas').getContext('2d')
+      : null;
+
+    if (!context) {
+      return () => 0;
     }
 
-    const longest = this.values
-      .reduce((width, item) => Math.max(width, String(item.name).length), 0);
+    const style = getComputedStyle(sizer);
 
-    const candidates = this.values
-      .filter((item) => String(item.name).length === longest);
+    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
 
-    // Same-width glyphs mean the first candidate is as good as any other.
-    const uniform = candidates
-      .every((item) => /^[\d\s.,:-]*$/.test(String(item.name)));
-
-    return uniform ? candidates.slice(0, 1) : candidates;
+    return (label) => context.measureText(label).width;
   }
 
   /** Drum radius that spaces adjacent items exactly one item-height apart. */

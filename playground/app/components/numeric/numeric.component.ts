@@ -21,6 +21,8 @@ export class NumericComponent {
   public weightUnit = 'lbs';
   public weightUnits = ['lbs', 'kgs'];
 
+  public pounds = 385;
+
   public reading = 3.142;
 
   public temperature = 21;

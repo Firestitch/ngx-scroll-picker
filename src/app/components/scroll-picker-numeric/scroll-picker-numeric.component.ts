@@ -161,6 +161,30 @@ export class ScrollPickerNumericComponent implements OnChanges, ControlValueAcce
     return this.suffixItems.length > 0;
   }
 
+  /** A prefix given as plain text, pinned level with the band. */
+  public get hasPinnedPrefix(): boolean {
+    return !this.hasPrefixColumn && this._isSet(this.prefix);
+  }
+
+  /** A suffix given as plain text, pinned level with the band. */
+  public get hasPinnedSuffix(): boolean {
+    return !this.hasSuffixColumn && this._isSet(this.suffix);
+  }
+
+  /**
+   * The edge the whole number hugs. Toward whatever sits to its right - the
+   * point or a unit - so the gap to it is the same for "1" as for "385"; a
+   * pinned prefix then follows the number in from the left. Toward a prefix
+   * drum when nothing sits to the right, and centred when the drum is alone.
+   */
+  public get wholeAlign(): 'left' | 'center' | 'right' {
+    if (this.hasFraction || this.hasSuffixColumn || this.hasPinnedSuffix || this.hasPinnedPrefix) {
+      return 'right';
+    }
+
+    return this.hasPrefixColumn ? 'left' : 'center';
+  }
+
   public writeValue(value: number): void {
     this._value = this._normalize(value);
     this._split(this._value);
@@ -317,6 +341,10 @@ export class ScrollPickerNumericComponent implements OnChanges, ControlValueAcce
     const clamped = Math.min(Math.max(Number(value), min), max);
 
     return Number(clamped.toFixed(this.places));
+  }
+
+  private _isSet(value: any): boolean {
+    return value !== undefined && value !== null && value !== '';
   }
 
   /** Accepts a column of bare strings or of explicit name/value pairs. */

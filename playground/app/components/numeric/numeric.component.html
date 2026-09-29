@@ -44,6 +44,18 @@
   </div>
 
   <div class="example">
+    <h4>Pinned unit</h4>
+    <fs-scroll-picker-numeric
+        name="pounds"
+        [min]="0"
+        [max]="500"
+        suffix="lb"
+        [(ngModel)]="pounds">
+    </fs-scroll-picker-numeric>
+    <div class="readout">{{pounds}} lb</div>
+  </div>
+
+  <div class="example">
     <h4>Three decimal places</h4>
     <fs-scroll-picker-numeric
         name="reading"

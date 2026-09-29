@@ -42,9 +42,12 @@
   // full size, let alone for glyph overhang (italics, accents, "Q" tails).
   --_fs-scroll-picker-item-padding: var(--fs-scroll-picker-item-padding, 8px);
 
-  // Where a label shorter than the column sits: `start`, `center` or `end`.
+  // Where a label shorter than the column sits: `left`, `center` or `right`.
   // A lone wheel reads best centred; a drum beside another, like the whole
-  // number beside a decimal point, reads best hugging its neighbour.
+  // number beside a decimal point, reads best hugging its neighbour. The rows
+  // off the band also shrink toward the same edge, so they stay flush with
+  // the selected row. `start` and `end` align too, but are not valid for the
+  // shrink, so those rows fall back to shrinking toward the centre.
   --_fs-scroll-picker-text-align: var(--fs-scroll-picker-text-align, center);
 
   display: inline-block;
@@ -67,6 +70,11 @@
   font-size: var(--_fs-scroll-picker-font-size);
   line-height: var(--_fs-scroll-picker-item-height);
   text-align: center;
+
+  // Every digit one width, in a font that has tabular figures, so a
+  // right-aligned number does not shift sideways as "1"s scroll past. A font
+  // without them ignores this; the sizer measures rather than relying on it.
+  font-variant-numeric: tabular-nums;
 
   // Both axes clipped. The drum renders rows above and below the visible window
   // and those have to be cut off; overflow-x cannot be left visible to expose a
@@ -166,7 +174,12 @@
   padding: 0 var(--_fs-scroll-picker-item-padding);
   height: var(--_fs-scroll-picker-item-height);
   color: var(--_fs-scroll-picker-color);
-  transform-origin: center center;
+
+  // Rows shrink with distance from the band, toward the edge they are aligned
+  // to. Shrinking toward the centre pulled a right-aligned number off its
+  // right edge, so the rows above and below no longer lined up with the
+  // selected one or kept their distance from the column beside them.
+  transform-origin: var(--_fs-scroll-picker-text-align) center;
   transform-style: preserve-3d;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -184,6 +197,7 @@
 
   &.selected {
     color: var(--_fs-scroll-picker-selected-color);
+    font-size: var(--_fs-scroll-picker-selected-font-size);
     font-weight: var(--fs-scroll-picker-selected-font-weight);
   }
 
