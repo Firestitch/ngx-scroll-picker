@@ -3,7 +3,7 @@
 
   @if (hasPrefixColumn) {
     <fs-scroll-picker
-        class="column column-affix"
+        class="column column-affix column-prefix"
         [values]="prefixItems"
         [haptics]="haptics"
         [sound]="sound"
@@ -43,7 +43,7 @@
 
   @if (hasSuffixColumn) {
     <fs-scroll-picker
-        class="column column-affix"
+        class="column column-affix column-suffix"
         [values]="suffixItems"
         [haptics]="haptics"
         [sound]="sound"

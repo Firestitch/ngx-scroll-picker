@@ -1156,7 +1156,7 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
         angle,
         // Fade and shrink with distance so the drum reads as a curved surface.
         opacity: item ? Math.max(0, 1 - magnitude * 0.24) : 0,
-        scale: Math.max(0.74, 1 - magnitude * 0.05),
+        scale: Math.max(0.74, 1 - magnitude * 0.1),
         hidden: !item || Math.abs(angle) >= MaxVisibleAngle,
         disabled: !!(item && this.disabled[item.value]),
         selected: !!item && magnitude < 0.5,

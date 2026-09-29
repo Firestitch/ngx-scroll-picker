@@ -1,32 +1,75 @@
 :host {
-  // Inherited by the child pickers, so overriding a variable on this host
-  // restyles every column at once.
-  --fs-scroll-picker-height: 180px;
-  --fs-scroll-picker-item-height: 34px;
-  --fs-scroll-picker-font-size: 20px;
+  // The drums read the same --fs-scroll-picker-* hooks, and nothing declares
+  // those under their own names — not this host, not a drum's — so a hook set
+  // on this element or on any ancestor restyles every column at once. The
+  // private --_ names hold what this component resolves for its own rules,
+  // with the same defaults the drums fall back to.
+  --_fs-scroll-picker-numeric-height: var(--fs-scroll-picker-height, 180px);
+  --_fs-scroll-picker-numeric-item-height: var(--fs-scroll-picker-item-height, 34px);
+  --_fs-scroll-picker-numeric-font-size: var(--fs-scroll-picker-font-size, 20px);
+  --_fs-scroll-picker-numeric-selected-font-size: var(
+    --fs-scroll-picker-selected-font-size,
+    var(--_fs-scroll-picker-numeric-font-size)
+  );
+  --_fs-scroll-picker-numeric-selected-color: var(
+    --fs-scroll-picker-selected-color,
+    var(--fs-scroll-picker-color, var(--fs-color-text, #000))
+  );
+
+  // One band behind every column, so it is this component's and not a drum's.
+  // Through the colour contract, like the drums' own: this used to fall back
+  // straight to the grey literal, because the drum hook it read was declared
+  // only on the drums — so an app's --fs-color-selected never reached it.
+  --_fs-scroll-picker-numeric-selection-background: var(
+    --fs-scroll-picker-selection-background,
+    var(--fs-color-selected, rgba(120, 120, 128, 0.12))
+  );
+  --_fs-scroll-picker-numeric-selection-radius: var(--fs-scroll-picker-selection-radius, 8px);
 
   // Gap between a pinned affix and the numbers it sits beside.
-  --fs-scroll-picker-numeric-affix-gap: 6px;
+  --_fs-scroll-picker-numeric-affix-gap: var(--fs-scroll-picker-numeric-affix-gap, 6px);
+
+  // Space on each side of the decimal point. Tight by default, so the figure
+  // reads as one number; a larger selected size can want it opened up.
+  --_fs-scroll-picker-numeric-point-gap: var(--fs-scroll-picker-numeric-point-gap, 1px);
 
   // Space inside the selection band, before the first column and after the
   // last. Set here rather than left to whatever slack a column's measured
   // width happens to carry, so both ends are inset by the same amount.
-  --fs-scroll-picker-numeric-inset: 10px;
+  --_fs-scroll-picker-numeric-inset: var(--fs-scroll-picker-numeric-inset, 10px);
 
   // Space between two adjacent drums, e.g. the number and a scrollable unit.
-  --fs-scroll-picker-numeric-column-gap: 6px;
+  --_fs-scroll-picker-numeric-column-gap: var(--fs-scroll-picker-numeric-column-gap, 6px);
+
+  // The prefix and suffix — a unit, a currency sign — whether pinned text or a
+  // drum of its own. Sized apart from the number because it labels the figure
+  // rather than being part of it. Unset, each follows the number's own size,
+  // selected included, so nothing changes; set both to shrink the unit.
+  --_fs-scroll-picker-numeric-affix-font-size: var(
+    --fs-scroll-picker-numeric-affix-font-size,
+    calc(var(--_fs-scroll-picker-numeric-font-size) * 0.7)
+  );
+  --_fs-scroll-picker-numeric-affix-selected-font-size: var(
+    --fs-scroll-picker-numeric-affix-selected-font-size,
+    calc(var(--_fs-scroll-picker-numeric-font-size) * 0.7)
+  );
+
+  // Pinned text sits level with the band, so it takes the selected row's
+  // colour unless told otherwise.
+  --_fs-scroll-picker-numeric-affix-color: var(
+    --fs-scroll-picker-numeric-affix-color,
+    var(--_fs-scroll-picker-numeric-selected-color)
+  );
 
   // Tighter than a standalone picker's default. Each column already carries
   // this on both sides, and the columns sit directly against each other here,
   // so the full default would read as a gap between the digits of one number.
   // Still enough to keep the selected row clear of the clipping boundary.
+  //
+  // The one hook declared under its public name: it is a value this component
+  // hands DOWN to its drums, not one it reads. Until the drums stopped
+  // declaring their own defaults it never reached them — they re-declared 8px.
   --fs-scroll-picker-item-padding: 4px;
-
-  // Defaulted through the same colour contract the drums use, NOT through
-  // --fs-scroll-picker-color: that hook is declared on the child picker's own
-  // :host, so it is undefined up here and the fallback always won — which
-  // painted the decimal point black while the drums beside it rendered white.
-  --fs-scroll-picker-numeric-affix-color: var(--fs-color-text, #000);
 
   display: inline-block;
 
@@ -43,8 +86,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  height: var(--fs-scroll-picker-height);
-  padding: 0 var(--fs-scroll-picker-numeric-inset);
+  height: var(--_fs-scroll-picker-numeric-height);
+  padding: 0 var(--_fs-scroll-picker-numeric-inset);
 }
 
 // One band spanning every column, so the selection reads as a single row
@@ -56,10 +99,10 @@
   left: 0;
   right: 0;
   box-sizing: border-box;
-  height: var(--fs-scroll-picker-item-height);
-  margin-top: calc(var(--fs-scroll-picker-item-height) / -2);
-  background: var(--fs-scroll-picker-selection-background, rgba(120, 120, 128, 0.12));
-  border-radius: var(--fs-scroll-picker-selection-radius, 8px);
+  height: var(--_fs-scroll-picker-numeric-item-height);
+  margin-top: calc(var(--_fs-scroll-picker-numeric-item-height) / -2);
+  background: var(--_fs-scroll-picker-numeric-selection-background);
+  border-radius: var(--_fs-scroll-picker-numeric-selection-radius);
   pointer-events: none;
   z-index: 0;
 }
@@ -74,7 +117,7 @@
   // spacing - are not swept up in it. The columns' own item padding already
   // contributes some separation, so this only tops it up.
   & + .column {
-    margin-left: var(--fs-scroll-picker-numeric-column-gap);
+    margin-left: var(--_fs-scroll-picker-numeric-column-gap);
   }
 
   // The shared band above stands in for the per-drum ones, which would
@@ -84,12 +127,38 @@
   }
 }
 
+// A prefix or suffix drum takes the affix sizes. Handed to the drum through
+// its own public hooks, from values this host resolved — the drum declares
+// only private names, so there is no cycle between the two.
+.column-affix {
+  --fs-scroll-picker-font-size: var(--_fs-scroll-picker-numeric-affix-font-size);
+  --fs-scroll-picker-selected-font-size: var(--_fs-scroll-picker-numeric-affix-selected-font-size);
+}
+
+// Each drum hugs its neighbour, so the figure reads as one number whatever
+// the length of the row passing through: the whole number against the point
+// (or the unit), a prefix against the number, the fraction against the point
+// and a suffix against the figure from the other side. The fraction's labels
+// are all one length, but the column is sized for the selected row, so a
+// larger selected size would otherwise leave the smaller rows floating
+// centred, away from the point.
+.column-prefix,
+.column-whole {
+  --fs-scroll-picker-text-align: end;
+}
+
+.column-fraction,
+.column-suffix {
+  --fs-scroll-picker-text-align: start;
+}
+
 // Text pinned level with the selection band while the numbers scroll past it.
 .affix {
   flex: 0 0 auto;
-  font-size: var(--fs-scroll-picker-font-size);
-  line-height: var(--fs-scroll-picker-item-height);
-  color: var(--fs-scroll-picker-numeric-affix-color);
+  font-size: var(--_fs-scroll-picker-numeric-affix-selected-font-size);
+  font-weight: var(--fs-scroll-picker-selected-font-weight);
+  line-height: var(--_fs-scroll-picker-numeric-item-height);
+  color: var(--_fs-scroll-picker-numeric-affix-color);
   white-space: nowrap;
 
   // The drums own the gestures; the affix must not swallow a drag that starts
@@ -103,15 +172,15 @@
 }
 
 .affix-prefix {
-  padding-right: var(--fs-scroll-picker-numeric-affix-gap);
-}
-
-.affix-suffix {
-  padding-left: var(--fs-scroll-picker-numeric-affix-gap);
+  padding-right: var(--_fs-scroll-picker-numeric-affix-gap);
+  padding-left: var(--_fs-scroll-picker-numeric-affix-gap);
 }
 
 // The decimal point rides tight against both number columns rather than being
-// spaced like a unit.
+// spaced like a unit. It is part of the figure, not a label for it, so it
+// takes the selected number's size and colour rather than the affix's.
 .affix-point {
-  padding: 0 1px;
+  padding: 0 var(--_fs-scroll-picker-numeric-point-gap);
+  font-size: var(--_fs-scroll-picker-numeric-selected-font-size);
+  color: var(--_fs-scroll-picker-numeric-selected-color);
 }

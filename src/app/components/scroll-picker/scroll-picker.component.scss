@@ -1,24 +1,51 @@
 :host {
-  // Theming hooks. Override any of these on the host element.
-  --fs-scroll-picker-height: 180px;
-  --fs-scroll-picker-item-height: 34px;
-  --fs-scroll-picker-font-size: 20px;
+  // Theming hooks: every --fs-scroll-picker-* property. Set any of them on this
+  // element or on ANY ancestor — a numeric picker's host, a card, :root.
+  //
+  // Each hook is read here with its default as the fallback and is never
+  // declared under its own name. Declaring the defaults on :host used to pin
+  // them on this element, which shadowed any value inherited from above: a
+  // numeric picker could not restyle its own drums, and nothing wrapping a
+  // standalone picker could either. The private --_ names hold the resolved
+  // values so the rules below read one name each.
+  --_fs-scroll-picker-height: var(--fs-scroll-picker-height, 180px);
+  --_fs-scroll-picker-item-height: var(--fs-scroll-picker-item-height, 34px);
+  --_fs-scroll-picker-font-size: var(--fs-scroll-picker-font-size, 20px);
+
   // Defaulted to the shared colour contract from @firestitch/style
   // (styles/_tokens.scss) so a wheel inside a dark surface follows it without
   // the host having to set these by hand. Each fallback is the literal this
   // hook defaulted to before, so an app that defines no --fs-* token — every
-  // existing Material 2 consumer — is unchanged. Still overridable per host.
-  --fs-scroll-picker-color: var(--fs-color-text, #000);
-  --fs-scroll-picker-background: var(--fs-surface-background, #fff);
-  --fs-scroll-picker-selection-background: var(--fs-color-selected, rgba(120, 120, 128, 0.12));
-  --fs-scroll-picker-selection-radius: 8px;
-  --fs-scroll-picker-disabled-opacity: 0.25;
+  // existing Material 2 consumer — is unchanged.
+  --_fs-scroll-picker-color: var(--fs-scroll-picker-color, var(--fs-color-text, #000));
+  --_fs-scroll-picker-selection-background: var(
+    --fs-scroll-picker-selection-background,
+    var(--fs-color-selected, rgba(120, 120, 128, 0.12))
+  );
+  --_fs-scroll-picker-selection-radius: var(--fs-scroll-picker-selection-radius, 8px);
+  --_fs-scroll-picker-disabled-opacity: var(--fs-scroll-picker-disabled-opacity, 0.25);
+
+  // The row sitting in the selection band. Each defaults to its unselected
+  // counterpart, so a picker that sets none of them looks exactly as before.
+  // --fs-scroll-picker-selected-font-weight has no private copy: left unset,
+  // the rule reading it is invalid at computed-value time and the row simply
+  // inherits its weight, which is the default wanted.
+  --_fs-scroll-picker-selected-color: var(--fs-scroll-picker-selected-color, var(--_fs-scroll-picker-color));
+  --_fs-scroll-picker-selected-font-size: var(
+    --fs-scroll-picker-selected-font-size,
+    var(--_fs-scroll-picker-font-size)
+  );
 
   // Breathing room on each side of the widest label. This is what keeps the
   // selected row from being clipped: rows are drawn at up to scale(1), and a
   // box sized to fit the text exactly has no room for a row that renders at
   // full size, let alone for glyph overhang (italics, accents, "Q" tails).
-  --fs-scroll-picker-item-padding: 8px;
+  --_fs-scroll-picker-item-padding: var(--fs-scroll-picker-item-padding, 8px);
+
+  // Where a label shorter than the column sits: `start`, `center` or `end`.
+  // A lone wheel reads best centred; a drum beside another, like the whole
+  // number beside a decimal point, reads best hugging its neighbour.
+  --_fs-scroll-picker-text-align: var(--fs-scroll-picker-text-align, center);
 
   display: inline-block;
 
@@ -36,9 +63,9 @@
 .scroll-container {
   position: relative;
   width: 100%;
-  height: var(--fs-scroll-picker-height);
-  font-size: var(--fs-scroll-picker-font-size);
-  line-height: var(--fs-scroll-picker-item-height);
+  height: var(--_fs-scroll-picker-height);
+  font-size: var(--_fs-scroll-picker-font-size);
+  line-height: var(--_fs-scroll-picker-item-height);
   text-align: center;
 
   // Both axes clipped. The drum renders rows above and below the visible window
@@ -80,7 +107,13 @@
   overflow: hidden;
   visibility: hidden;
   pointer-events: none;
-  padding: 0 var(--fs-scroll-picker-item-padding);
+  padding: 0 var(--_fs-scroll-picker-item-padding);
+
+  // Measured at the larger of the two sizes a row is drawn at. A selected row
+  // set larger than the rest would otherwise overflow a column fitted to the
+  // smaller text and be clipped at both ends.
+  font-size: max(var(--_fs-scroll-picker-font-size), var(--_fs-scroll-picker-selected-font-size));
+  font-weight: var(--fs-scroll-picker-selected-font-weight);
 
   // border-box is set on everything in the container; here it would fold the
   // padding back into the text width and measure nothing extra.
@@ -113,7 +146,7 @@
 .values {
   position: relative;
   width: 100%;
-  height: var(--fs-scroll-picker-item-height);
+  height: var(--_fs-scroll-picker-item-height);
   transform-style: preserve-3d;
 }
 
@@ -122,13 +155,17 @@
   top: 0;
   left: 0;
   width: 100%;
-  // Centres the row over the sizer-derived width. Nothing should ever be wide
+  // Aligns the row within the sizer-derived width. Nothing should ever be wide
   // enough to need trimming now that the width comes from the longest label,
   // so no ellipsis is set here - a value that somehow overflows should be
   // visibly wrong rather than quietly truncated.
-  text-align: center;
-  height: var(--fs-scroll-picker-item-height);
-  color: var(--fs-scroll-picker-color);
+  //
+  // The same padding the sizer measured with, so a row aligned to either edge
+  // keeps the breathing room a centred one gets for free.
+  text-align: var(--_fs-scroll-picker-text-align);
+  padding: 0 var(--_fs-scroll-picker-item-padding);
+  height: var(--_fs-scroll-picker-item-height);
+  color: var(--_fs-scroll-picker-color);
   transform-origin: center center;
   transform-style: preserve-3d;
   backface-visibility: hidden;
@@ -138,8 +175,20 @@
   // transition here would fight the animation and add lag.
   white-space: nowrap;
 
+  // Except colour and size, which the loop never touches: they change only
+  // when a row enters or leaves the band. Eased so a fling does not strobe
+  // every row it passes to full selected size for a frame or two.
+  transition:
+    color 120ms ease-out,
+    font-size 120ms ease-out;
+
+  &.selected {
+    color: var(--_fs-scroll-picker-selected-color);
+    font-weight: var(--fs-scroll-picker-selected-font-weight);
+  }
+
   &.disabled {
-    opacity: var(--fs-scroll-picker-disabled-opacity) !important;
+    opacity: var(--_fs-scroll-picker-disabled-opacity) !important;
   }
 }
 
@@ -149,10 +198,10 @@
   top: 50%;
   left: 4px;
   right: 4px;
-  height: var(--fs-scroll-picker-item-height);
-  margin-top: calc(var(--fs-scroll-picker-item-height) / -2);
-  background: var(--fs-scroll-picker-selection-background);
-  border-radius: var(--fs-scroll-picker-selection-radius);
+  height: var(--_fs-scroll-picker-item-height);
+  margin-top: calc(var(--_fs-scroll-picker-item-height) / -2);
+  background: var(--_fs-scroll-picker-selection-background);
+  border-radius: var(--_fs-scroll-picker-selection-radius);
   pointer-events: none;
   z-index: 0;
 }
@@ -169,7 +218,7 @@
 // background, needs nothing declared by the host, and leaves no seams.
 .scroller {
   --fs-scroll-picker-mask-fade: calc(
-    (var(--fs-scroll-picker-height) - var(--fs-scroll-picker-item-height)) / 2
+    (var(--_fs-scroll-picker-height) - var(--_fs-scroll-picker-item-height)) / 2
   );
 
   mask-image: linear-gradient(
