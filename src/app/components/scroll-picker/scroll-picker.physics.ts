@@ -50,6 +50,20 @@ export const SnapStiffness = 900;
  */
 export const SnapDamping = 0.9 * 2 * Math.sqrt(SnapStiffness);
 
+/**
+ * Longest step (ms) the snap spring is integrated over in one go. A slower
+ * frame is split into equal steps no longer than this.
+ *
+ * The spring is integrated with semi-implicit Euler, which is only stable for
+ * a short enough step: SnapDamping * dt has to stay under 2, and with the
+ * stiffness above the real limit is tighter still, about 30ms. Past it every
+ * step overshoots by more than the last, so a slow frame (Android under load,
+ * two drums moving at once) handed in as one 48ms step threw the drum further
+ * from its detent each frame instead of settling it. At 16ms SnapDamping * dt
+ * is about 0.86, well inside the limit, and a 60Hz frame is still one step.
+ */
+export const SnapMaxStep = 16;
+
 /** Distance (items) and speed under which the snap spring is declared done. */
 export const SnapEpsilon = 0.0008;
 

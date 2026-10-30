@@ -186,7 +186,16 @@ export class ScrollPickerNumericComponent implements OnChanges, ControlValueAcce
   }
 
   public writeValue(value: number): void {
-    this._value = this._normalize(value);
+    const normalized = this._normalize(value);
+
+    // The value this picker last emitted, coming back through the form. The
+    // columns already show it, and splitting it again would push it into a
+    // drum that may still be moving.
+    if (normalized === this._value) {
+      return;
+    }
+
+    this._value = normalized;
     this._split(this._value);
     this._cdRef.markForCheck();
   }

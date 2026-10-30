@@ -15,6 +15,7 @@ import {
   RubberBandLimit,
   SnapDamping,
   SnapEpsilon,
+  SnapMaxStep,
   SnapStiffness,
   Sample,
   TapSlop,
@@ -193,6 +194,13 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
   private _snapTarget = 0;
   private _snapVelocity = 0;
 
+  /**
+   * A value written while the drum was being dragged, flung or settling, kept
+   * until it comes to rest. Boxed so a held `null` is told apart from nothing
+   * held. See `writeValue` and `_seatHeldValue`.
+   */
+  private _heldValue: { value: any } = null;
+
   private _pointerId: number = null;
   private _pointerStartY = 0;
   private _pointerStartOffset = 0;
@@ -310,6 +318,27 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
   }
 
   public writeValue(value: any): void {
+    // The newest write is the one that counts, so it replaces anything held
+    // from earlier in the gesture.
+    this._heldValue = null;
+
+    // Already the value under the band. Every echo of the drum's own emission
+    // arrives here, and jumping for it would cancel a fling in progress.
+    if (value === this.value) {
+      return;
+    }
+
+    // A moving drum is not repositioned under the finger or mid-flight. The
+    // value is held and seated once the drum comes to rest, if it still
+    // differs from where the drum landed. Jumping here instead cancelled the
+    // fling and teleported the drum back to a value it had already passed, so
+    // with both drums of a numeric picker moving at once neither ever settled.
+    if (this._mode !== 'idle') {
+      this._heldValue = { value };
+
+      return;
+    }
+
     this.value = value;
     this._jumpTo(this._startOffset());
   }
@@ -740,6 +769,7 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
 
     if (!this._pointerMoved) {
       this._mode = 'idle';
+      this._seatHeldValue();
 
       return;
     }
@@ -875,6 +905,9 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
     // the render below re-seats the tracker rather than ticking for the jump.
     this._feedback.reset();
     this._render();
+
+    // A rebuilt column can stop a moving drum, and that stop is its rest.
+    this._seatHeldValue();
   }
 
   private _startLoop(): void {
@@ -948,7 +981,26 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
     return true;
   }
 
+  /**
+   * Advances the snap spring by one frame, in sub-steps no longer than
+   * SnapMaxStep so a slow frame cannot make the spring overshoot and grow. At
+   * least one step, so a zero-length frame still checks whether it is done.
+   */
   private _stepSnap(delta: number): boolean {
+    const steps = Math.max(1, Math.ceil(delta / SnapMaxStep));
+    const step = delta / steps;
+
+    for (let i = 0; i < steps; i++) {
+      if (!this._integrateSnap(step)) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  /** One semi-implicit Euler step of the snap spring. False once it has settled. */
+  private _integrateSnap(delta: number): boolean {
     const seconds = delta / 1000;
 
     // While overscrolled the spring pulls back to the edge, not to wherever the
@@ -1003,8 +1055,25 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
 
     this._zone.run(() => {
       this._commitIndex(index);
+      this._seatHeldValue();
       this._cdRef.markForCheck();
     });
+  }
+
+  /**
+   * Seats a value written while the drum was moving, now that it has stopped.
+   * Nothing moves when the drum came to rest on it, or when the drum committed
+   * a value of its own after the write - that later commit is what the form
+   * holds now, and seating the older write would undo the gesture.
+   */
+  private _seatHeldValue(): void {
+    const held = this._heldValue;
+
+    if (!held) {
+      return;
+    }
+
+    this._zone.run(() => this.writeValue(held.value));
   }
 
   // ---------------------------------------------------------------------------
@@ -1216,6 +1285,10 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
     this.value = value;
 
     if (emit) {
+      // The form is about to hold this value, so a write held from before it
+      // is out of date. Cleared ahead of the emit so a write the form sends
+      // back from inside the callback is held, not lost.
+      this._heldValue = null;
       this._zone.run(() => this._onChange(value));
     }
   }
