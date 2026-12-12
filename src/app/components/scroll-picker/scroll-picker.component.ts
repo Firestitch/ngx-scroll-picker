@@ -672,18 +672,9 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
 
     this._beginGesture(event);
 
-    // Capture routes every later event for this pointer to this element, so the
-    // gesture still terminates when the finger leaves the drum or the browser
-    // retargets the touch. iOS Safari captures touch pointers implicitly, but
-    // only taking it explicitly makes `lostpointercapture` meaningful - without
-    // the call that listener can never fire, since the element never held the
-    // capture it would be losing.
-    try {
-      el.setPointerCapture(event.pointerId);
-    } catch {
-      // Safari throws for a pointer that is already gone. The window listeners
-      // below still end the gesture, so there is nothing to recover from.
-    }
+    // The pointer is captured once it moves past TapSlop (_capturePointer()),
+    // not here: a capture taken at pointerdown retargets the tap's click to the
+    // scroll container, so a tapped row's slotClick() never ran.
 
     this._pointerListeners = [
       this._on(window, 'pointermove', this._onPointerMove),
@@ -692,7 +683,7 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
       // Fires when the browser takes the pointer away mid-gesture (a system
       // edge-swipe, a context menu). Without it that capture loss would leave
       // the gesture open with no further events coming.
-      this._on(el, 'lostpointercapture', this._onPointerUp),
+      this._on(el, 'lostpointercapture', this._onLostPointerCapture),
     ];
 
     // Deliberately not preventDefault()ed for touch. Suppressing the default on
@@ -731,6 +722,10 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
 
     if (!this._pointerMoved && Math.abs(travel) < TapSlop) {
       return;
+    }
+
+    if (!this._pointerMoved) {
+      this._capturePointer(event.pointerId);
     }
 
     this._pointerMoved = true;
@@ -791,13 +786,44 @@ export class ScrollPickerComponent implements OnInit, OnDestroy, OnChanges, Cont
     }
   }
 
+  /**
+   * The drum losing the capture it took (_capturePointer()) ends the gesture.
+   * The event bubbles: a touch pointer starts out held by the row it landed on,
+   * and that row loses it when the drum takes it, which is no reason to stop.
+   */
+  private _onLostPointerCapture(event: PointerEvent): void {
+    if (event.target !== this.scrollContainer.nativeElement) {
+      return;
+    }
+
+    this._onPointerUp(event);
+  }
+
   private _detachPointerListeners(): void {
     this._pointerListeners.forEach((off) => off());
     this._pointerListeners = [];
   }
 
   /**
-   * Drops the capture taken at pointerdown. Safe to call for a pointer that has
+   * Captures the dragging pointer, so every later event for it comes to this
+   * element and the drag still terminates when the finger leaves the drum or
+   * the browser retargets the touch. iOS Safari captures touch pointers
+   * implicitly, but only taking it explicitly makes `lostpointercapture`
+   * meaningful - without the call that listener can never fire, since the
+   * element never held the capture it would be losing. Taken once the pointer
+   * has moved past TapSlop, so a tap keeps its click on the row it landed on.
+   */
+  private _capturePointer(pointerId: number): void {
+    try {
+      this.scrollContainer.nativeElement.setPointerCapture(pointerId);
+    } catch {
+      // Safari throws for a pointer that is already gone. The window listeners
+      // still end the gesture, so there is nothing to recover from.
+    }
+  }
+
+  /**
+   * Drops the capture taken once the pointer moved. Safe to call for a pointer that has
    * already gone away - the browser reports it as not captured and we stop.
    */
   private _releaseCapture(pointerId: number): void {
